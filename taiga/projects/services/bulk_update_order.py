@@ -30,9 +30,9 @@ def apply_order_updates(base_orders: dict, new_orders: dict, *, remove_equal_ori
     updated_order_ids = set()
     original_orders = {k: v for k, v in base_orders.items()}
 
-    # Remove the elements from new_orders non existint in base_orders
     invalid_keys = new_orders.keys() - base_orders.keys()
-    [new_orders.pop(id, None) for id in invalid_keys]
+    if invalid_keys:
+        raise ValueError(f"Invalid order keys not present in base_orders: {invalid_keys}")
 
     # We will apply the multiple order changes by the new position order
     sorted_new_orders = [(k, v) for k, v in new_orders.items()]

@@ -50,12 +50,16 @@ def update_userstories_milestone_in_bulk(bulk_data: list, milestone: object):
     `bulk_data` should be a list of dicts with the following format:
     [{'us_id': <value>, 'order': <value>}, ...]
     """
-    user_stories = milestone.user_stories.all()
-    us_orders = {us.id: getattr(us, "sprint_order") for us in user_stories}
+    user_stories_qs = milestone.user_stories.all()
+    us_orders = {us.id: getattr(us, "sprint_order") for us in user_stories_qs}
     new_us_orders = {}
     for e in bulk_data:
+        if e["us_id"] not in us_orders:
+            raise ValueError(
+                f"User story {e['us_id']} does not exist in the current scope"
+            )
         new_us_orders[e["us_id"]] = e["order"]
-        # The base orders where we apply the new orders must containg all
+        # The base orders where we apply the new orders must contain all
         # the values
         us_orders[e["us_id"]] = e["order"]
 

@@ -108,6 +108,14 @@ def update_userstories_order_in_bulk(
 
     us_orders = {us.id: getattr(us, field) for us in user_stories}
     new_us_orders = {e["us_id"]: e["order"] for e in bulk_data}
+
+    invalid_ids = new_us_orders.keys() - us_orders.keys()
+    if invalid_ids:
+        raise ValueError(
+            f"Some user stories in the bulk update do not exist "
+            f"in the current scope: {invalid_ids}"
+        )
+
     apply_order_updates(us_orders, new_us_orders, remove_equal_original=True)
 
     user_story_ids = us_orders.keys()
@@ -127,6 +135,16 @@ def reset_userstories_kanban_order_in_bulk(
 
      - `bulk_userstories` should be a list of user stories IDs
     """
+    existing_ids = set(
+        project.user_stories.filter(id__in=bulk_userstories).values_list("id", flat=True)
+    )
+    invalid_ids = set(bulk_userstories) - existing_ids
+    if invalid_ids:
+        raise ValueError(
+            f"Some user stories in the bulk update do not exist "
+            f"in the current project: {invalid_ids}"
+        )
+
     base_order = models.UserStory.NEW_KANBAN_ORDER()
     data = ((id, base_order + index) for index, id in enumerate(bulk_userstories))
 
@@ -163,6 +181,16 @@ def update_userstories_backlog_or_sprint_order_in_bulk(
 
      - `bulk_userstories` should be a list of user stories IDs
     """
+    existing_ids = set(
+        project.user_stories.filter(id__in=bulk_userstories).values_list("id", flat=True)
+    )
+    invalid_ids = set(bulk_userstories) - existing_ids
+    if invalid_ids:
+        raise ValueError(
+            f"Some user stories in the bulk update do not exist "
+            f"in the current project: {invalid_ids}"
+        )
+
     # Get ids from milestones affected
     milestones_ids = set(
         project.milestones.filter(user_stories__in=bulk_userstories).values_list(
@@ -301,6 +329,16 @@ def update_userstories_kanban_order_in_bulk(
      - `bulk_userstories` should be a list of user stories IDs
     """
 
+    existing_ids = set(
+        project.user_stories.filter(id__in=bulk_userstories).values_list("id", flat=True)
+    )
+    invalid_ids = set(bulk_userstories) - existing_ids
+    if invalid_ids:
+        raise ValueError(
+            f"Some user stories in the bulk update do not exist "
+            f"in the current project: {invalid_ids}"
+        )
+
     # filter user stories from status and swimlane
     user_stories = project.user_stories.filter(status=status)
     if swimlane is not None:
@@ -405,12 +443,16 @@ def update_userstories_milestone_in_bulk(bulk_data: list, milestone: object):
     `bulk_data` should be a list of dicts with the following format:
     [{'us_id': <value>, 'order': <value>}, ...]
     """
-    user_stories = milestone.user_stories.all()
-    us_orders = {us.id: getattr(us, "sprint_order") for us in user_stories}
+    user_stories_qs = milestone.user_stories.all()
+    us_orders = {us.id: getattr(us, "sprint_order") for us in user_stories_qs}
     new_us_orders = {}
     for e in bulk_data:
+        if e["us_id"] not in us_orders:
+            raise ValueError(
+                f"User story {e['us_id']} does not exist in the current scope"
+            )
         new_us_orders[e["us_id"]] = e["order"]
-        # The base orders where we apply the new orders must containg all
+        # The base orders where we apply the new orders must contain all
         # the values
         us_orders[e["us_id"]] = e["order"]
 
