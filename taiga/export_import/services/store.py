@@ -8,6 +8,7 @@
 # This makes all code that import services works and
 # is not the baddest practice ;)
 
+import threading
 import os
 
 from unidecode import unidecode
@@ -38,25 +39,35 @@ logger = logging.getLogger('taiga.export_import')
 ## Manage errors
 ########################################################################
 
-_errors_log = {}
+_errors_log = threading.local()
 
 
 def get_errors(clear=True):
-    _errors = _errors_log.copy()
+    errors = getattr(_errors_log, 'data', None)
+    if errors is None:
+        errors = {}
+        _errors_log.data = errors
+    result = errors.copy()
     if clear:
-        _errors_log.clear()
-    return _errors
+        errors.clear()
+    return result
 
 
 def add_errors(section, errors):
-    if section in _errors_log:
-        _errors_log[section].append(errors)
+    data = getattr(_errors_log, 'data', None)
+    if data is None:
+        data = {}
+        _errors_log.data = data
+    if section in data:
+        data[section].append(errors)
     else:
-        _errors_log[section] = [errors]
+        data[section] = [errors]
 
 
 def reset_errors():
-    _errors_log.clear()
+    data = getattr(_errors_log, 'data', None)
+    if data is not None:
+        data.clear()
 
 
 ########################################################################
@@ -798,6 +809,7 @@ def _validate_if_owner_have_enough_space_to_this_project(owner, data):
 
 def _create_project_object(data):
     # Create the project
+    reset_errors()
     project_validator = store_project(data)
 
     if not project_validator:
@@ -911,6 +923,8 @@ def _populate_project_object(project, data):
 
 
 def store_project_from_dict(data, owner=None):
+    reset_errors()
+
     # Validate
     if owner:
         _validate_if_owner_have_enough_space_to_this_project(owner, data)

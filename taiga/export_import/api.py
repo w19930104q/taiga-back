@@ -87,6 +87,7 @@ class ProjectImporterViewSet(mixins.ImportThrottlingPolicyMixin, CreateModelMixi
 
     @method_decorator(atomic)
     def create(self, request, *args, **kwargs):
+        services.store.reset_errors()
         self.check_permissions(request, 'import_project', None)
 
         data = request.DATA.copy()
@@ -317,6 +318,7 @@ class ProjectImporterViewSet(mixins.ImportThrottlingPolicyMixin, CreateModelMixi
     @list_route(methods=["POST"])
     @method_decorator(atomic)
     def load_dump(self, request):
+        services.store.reset_errors()
         throttle = throttling.ImportDumpModeRateThrottle()
 
         if not throttle.allow_request(request, self):
