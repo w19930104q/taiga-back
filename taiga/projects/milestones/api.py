@@ -6,6 +6,7 @@
 # Copyright (c) 2021-present Kaleidos INC
 
 from django.apps import apps
+from django.db import transaction
 
 from taiga.base import filters
 from taiga.base import response
@@ -139,6 +140,7 @@ class MilestoneViewSet(HistoryResourceMixin, WatchedResourceMixin,
         return response.Ok(milestone_stats)
 
     @detail_route(methods=["POST"])
+    @transaction.atomic
     def move_userstories_to_sprint(self, request, pk=None, **kwargs):
         milestone = get_object_or_error(models.Milestone, request.user, pk=pk)
 
@@ -154,12 +156,31 @@ class MilestoneViewSet(HistoryResourceMixin, WatchedResourceMixin,
 
         if data["bulk_stories"]:
             self.check_permissions(request, "move_uss_to_sprint", project)
+
+            # Collect old milestone ids before moving
+            bulk_story_ids = [s["us_id"] for s in data["bulk_stories"]]
+            old_milestone_ids = set(
+                project.milestones.filter(user_stories__in=bulk_story_ids)
+                .values_list("id", flat=True)
+            )
+
             services.update_userstories_milestone_in_bulk(data["bulk_stories"], milestone_result)
             services.snapshot_userstories_in_bulk(data["bulk_stories"], request.user)
+
+            # Recalculate milestone statuses
+            from taiga.projects.userstories.services import _recalculate_is_closed_for_milestone
+            for mid in old_milestone_ids:
+                try:
+                    m = models.Milestone.objects.get(id=mid)
+                    _recalculate_is_closed_for_milestone(m)
+                except models.Milestone.DoesNotExist:
+                    pass
+            _recalculate_is_closed_for_milestone(milestone_result)
 
         return response.NoContent()
 
     @detail_route(methods=["POST"])
+    @transaction.atomic
     def move_tasks_to_sprint(self, request, pk=None, **kwargs):
         milestone = get_object_or_error(models.Milestone, request.user, pk=pk)
 
@@ -175,12 +196,31 @@ class MilestoneViewSet(HistoryResourceMixin, WatchedResourceMixin,
 
         if data["bulk_tasks"]:
             self.check_permissions(request, "move_tasks_to_sprint", project)
+
+            # Collect old milestone ids before moving
+            bulk_task_ids = [t["task_id"] for t in data["bulk_tasks"]]
+            old_milestone_ids = set(
+                project.milestones.filter(tasks__in=bulk_task_ids)
+                .values_list("id", flat=True)
+            )
+
             services.update_tasks_milestone_in_bulk(data["bulk_tasks"], milestone_result)
             services.snapshot_tasks_in_bulk(data["bulk_tasks"], request.user)
+
+            # Recalculate milestone statuses
+            from taiga.projects.userstories.services import _recalculate_is_closed_for_milestone
+            for mid in old_milestone_ids:
+                try:
+                    m = models.Milestone.objects.get(id=mid)
+                    _recalculate_is_closed_for_milestone(m)
+                except models.Milestone.DoesNotExist:
+                    pass
+            _recalculate_is_closed_for_milestone(milestone_result)
 
         return response.NoContent()
 
     @detail_route(methods=["POST"])
+    @transaction.atomic
     def move_issues_to_sprint(self, request, pk=None, **kwargs):
         milestone = get_object_or_error(models.Milestone, request.user, pk=pk)
 
@@ -196,8 +236,26 @@ class MilestoneViewSet(HistoryResourceMixin, WatchedResourceMixin,
 
         if data["bulk_issues"]:
             self.check_permissions(request, "move_issues_to_sprint", project)
+
+            # Collect old milestone ids before moving
+            bulk_issue_ids = [i["issue_id"] for i in data["bulk_issues"]]
+            old_milestone_ids = set(
+                project.milestones.filter(issues__in=bulk_issue_ids)
+                .values_list("id", flat=True)
+            )
+
             services.update_issues_milestone_in_bulk(data["bulk_issues"], milestone_result)
             services.snapshot_issues_in_bulk(data["bulk_issues"], request.user)
+
+            # Recalculate milestone statuses
+            from taiga.projects.userstories.services import _recalculate_is_closed_for_milestone
+            for mid in old_milestone_ids:
+                try:
+                    m = models.Milestone.objects.get(id=mid)
+                    _recalculate_is_closed_for_milestone(m)
+                except models.Milestone.DoesNotExist:
+                    pass
+            _recalculate_is_closed_for_milestone(milestone_result)
 
         return response.NoContent()
 

@@ -307,6 +307,7 @@ class UserStoryViewSet(AssignedUsersSignalMixin, OCCResourceMixin,
 
         return response
 
+    @transaction.atomic
     def update(self, request, *args, **kwargs):
         self.object = self.get_object_or_none()
 
@@ -408,6 +409,7 @@ class UserStoryViewSet(AssignedUsersSignalMixin, OCCResourceMixin,
         return response.BadRequest(validator.errors)
 
     @list_route(methods=["POST"])
+    @transaction.atomic
     def bulk_update_milestone(self, request, **kwargs):
         validator = validators.UpdateMilestoneBulkValidator(data=request.DATA)
         if not validator.is_valid():
@@ -419,12 +421,30 @@ class UserStoryViewSet(AssignedUsersSignalMixin, OCCResourceMixin,
 
         self.check_permissions(request, "bulk_update_milestone", project)
 
+        # Collect old milestone ids before moving stories
+        bulk_story_ids = [s["us_id"] for s in data["bulk_stories"]]
+        old_milestone_ids = set(
+            project.milestones.filter(user_stories__in=bulk_story_ids)
+            .values_list("id", flat=True)
+        )
+
         services.update_userstories_milestone_in_bulk(data["bulk_stories"], milestone)
         services.snapshot_userstories_in_bulk(data["bulk_stories"], request.user)
+
+        # Recalculate milestone status for affected milestones
+        from taiga.projects.userstories.services import _recalculate_is_closed_for_milestone
+        for mid in old_milestone_ids:
+            try:
+                m = Milestone.objects.get(id=mid)
+                _recalculate_is_closed_for_milestone(m)
+            except Milestone.DoesNotExist:
+                pass
+        _recalculate_is_closed_for_milestone(milestone)
 
         return response.NoContent()
 
     @list_route(methods=["POST"])
+    @transaction.atomic
     def bulk_update_backlog_order(self, request, **kwargs):
         # Validate data
         validator = validators.UpdateUserStoriesBacklogOrderBulkValidator(data=request.DATA)
@@ -465,6 +485,7 @@ class UserStoryViewSet(AssignedUsersSignalMixin, OCCResourceMixin,
         return response.Ok(ret)
 
     @list_route(methods=["POST"])
+    @transaction.atomic
     def bulk_update_kanban_order(self, request, **kwargs):
         # Validate data
         validator = validators.UpdateUserStoriesKanbanOrderBulkValidator(data=request.DATA)

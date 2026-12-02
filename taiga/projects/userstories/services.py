@@ -14,7 +14,7 @@ from operator import itemgetter
 from contextlib import closing
 
 from django.conf import settings
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -145,6 +145,7 @@ def reset_userstories_kanban_order_in_bulk(
     )
 
 
+@transaction.atomic
 def update_userstories_backlog_or_sprint_order_in_bulk(
     user: User,
     project: Project,
