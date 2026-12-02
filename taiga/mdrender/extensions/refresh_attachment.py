@@ -41,17 +41,27 @@ class RefreshAttachmentTreeprocessor(Treeprocessor):
                 url = url_is_an_attachment(el.get(attr, ""))
                 if not url:
                     # It's not an attachment
-                    break
+                    continue
 
                 type_, attachment_id = extract_refresh_id(url)
                 if not attachment_id:
                     # There is no refresh parameter
-                    break
+                    continue
 
                 attachment = get_attachment_by_id(self.project.id, attachment_id)
                 if not attachment:
                     # Attachment not found or not permissions
-                    break
+                    continue
+
+                # Only refresh when the fragment-declared object type
+                # matches the attachment's real content type, so that
+                # e.g. a wiki fragment pasted inside an issue body won't
+                # resolve to a wiki attachment with a colliding id.
+                if (
+                    type_
+                    and type_ != attachment.content_type.model
+                ):
+                    continue
 
                 # Substitute url
                 frag = generate_refresh_fragment(attachment, type_)

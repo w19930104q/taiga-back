@@ -308,7 +308,7 @@ def test_render_attachment_image(settings):
     with patch("taiga.mdrender.extensions.refresh_attachment.get_attachment_by_id") as mock:
         attachment = mock.return_value
         attachment.id = 42
-        attachment.attached_file.url = sentinel_url
+        attachment.attached_file.url = sentinel_url; attachment.content_type.model = "us"
 
         result = render(dummy_project, md)
 
@@ -328,7 +328,7 @@ def test_render_attachment_file(settings):
     with patch("taiga.mdrender.extensions.refresh_attachment.get_attachment_by_id") as mock:
         attachment = mock.return_value
         attachment.id = 42
-        attachment.attached_file.url = sentinel_url
+        attachment.attached_file.url = sentinel_url; attachment.content_type.model = "us"
 
         result = render(dummy_project, md)
 
